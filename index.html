@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#8C1A1F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Hương Tết" />
+  <link rel="manifest" href="manifest.json" />
+  <title>HƯƠNG TẾT · Quản Lý Đơn Hàng &amp; Tính Công Thức</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-seal" title="HƯƠNG TẾT · Sau Chung Cư">H</div>
+        <div>
+          <div class="brand-title">HƯƠNG TẾT <span class="brand-sub">· Sau Chung Cư</span></div>
+          <div class="brand-tagline">Quản lý đơn đặt hàng Tết &amp; định lượng công thức tự động</div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="orders" role="tab">
+          <span class="tab-icon">📋</span> Đơn Tết <span class="badge" id="badge-orders">0</span>
+        </button>
+        <button class="tab-btn" data-tab="recipes" role="tab">
+          <span class="tab-icon">🧁</span> Tính Công Thức
+        </button>
+        <button class="tab-btn" data-tab="summary" role="tab">
+          <span class="tab-icon">📊</span> Tổng Hợp &amp; Túi
+        </button>
+        <button class="tab-btn" data-tab="prices" role="tab">
+          <span class="tab-icon">🏷️</span> Bảng Giá
+        </button>
+        <button class="tab-btn" data-tab="expenses" role="tab">
+          <span class="tab-icon">💸</span> Chi Phí
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-cloud" id="btn-cloud-sync" title="Cài đặt đồng bộ Supabase cho điện thoại & nhiều máy">
+          <span class="cloud-dot" id="cloud-dot"></span>
+          <span id="cloud-status-text">Cloud: Offline</span>
+        </button>
+        <button class="btn btn-ghost" id="btn-export-csv" title="Xuất file CSV mở bằng Excel / Google Sheets">⬇ Xuất CSV</button>
+        <button class="btn btn-ghost" id="btn-backup" title="Lưu toàn bộ dữ liệu ra file JSON">💾 Sao lưu</button>
+        <label class="btn btn-ghost file-label" title="Khôi phục từ file JSON đã sao lưu">
+          📂 Nhập JSON
+          <input type="file" id="input-restore" accept=".json" hidden />
+        </label>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-strip" id="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-label">Tổng doanh thu</div>
+        <div class="kpi-value" id="kpi-revenue">0 đ</div>
+        <div class="kpi-sub" id="kpi-paid-sub">Đã thu: 0 đ</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tổng khối lượng</div>
+        <div class="kpi-value" id="kpi-weight">0 kg</div>
+        <div class="kpi-sub" id="kpi-pending-weight">Chưa làm: 0 kg</div>
+      </div>
+      <div class="kpi-card kpi-urgent">
+        <div class="kpi-label">Cần làm gấp / Hôm nay</div>
+        <div class="kpi-value" id="kpi-urgent">0 đơn</div>
+        <div class="kpi-sub" id="kpi-done-sub">Hoàn thành: 0 / 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Chi phí &amp; Lợi nhuận</div>
+        <div class="kpi-value" id="kpi-profit">0 đ</div>
+        <div class="kpi-sub" id="kpi-expense-sub">Tổng chi: 0 đ</div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- TAB 1: ĐƠN TẾT (Google Sheet Style) -->
+      <section class="tab-panel active" id="tab-orders">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button class="btn btn-primary" id="btn-add-order">+ Thêm dòng mới</button>
+            <div class="search-box">
+              <span>🔍</span>
+              <input type="text" id="filter-search" placeholder="Tìm khách hàng, SĐT, ghi chú..." />
+            </div>
+            <select id="filter-product" class="select-input">
+              <option value="">Tất cả món</option>
+            </select>
+            <select id="filter-status" class="select-input">
+              <option value="">Tất cả trạng thái</option>
+              <option value="pending">Chưa DONE</option>
+              <option value="done">Đã DONE</option>
+              <option value="Giao trong ngày">Giao trong ngày</option>
+              <option value="Chuẩn bị gấp">Chuẩn bị gấp</option>
+              <option value="Đợi làm">Đợi làm</option>
+              <option value="Đã qua ngày">Đã qua ngày</option>
+              <option value="unpaid">Chưa thanh toán</option>
+            </select>
+            <input type="date" id="filter-date" class="select-input" title="Lọc theo ngày lấy" />
+            <button class="btn btn-ghost btn-sm" id="btn-clear-filters" title="Xóa bộ lọc">✕ Xóa lọc</button>
+          </div>
+          <div class="toolbar-right">
+            <span class="hint-text">💡 Nhấn trực tiếp vào ô để sửa như Google Sheet · Chấm xanh cột Tiền = Đã thu</span>
+            <button class="btn btn-danger-ghost btn-sm" id="btn-clear-all-orders" title="Xóa toàn bộ đơn mẫu để bắt đầu nhập mới">🗑 Dọn bảng</button>
+          </div>
+        </div>
+
+        <div class="sheet-wrapper">
+          <table class="sheet-table" id="orders-table">
+            <thead>
+              <tr>
+                <th class="col-idx">#</th>
+                <th class="col-check" title="Đã hoàn thành">DONE</th>
+                <th class="col-customer">KHÁCH HÀNG</th>
+                <th class="col-product">ĐẶT</th>
+                <th class="col-weight">KHỐI LƯỢNG (g)</th>
+                <th class="col-qty">SL</th>
+                <th class="col-date">NGÀY LẤY</th>
+                <th class="col-money">TIỀN (MONEI)</th>
+                <th class="col-status">TRẠNG THÁI</th>
+                <th class="col-phone">SĐT / KÊNH</th>
+                <th class="col-note">GHI CHÚ</th>
+                <th class="col-actions">XÓA</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+            <tfoot>
+              <tr class="summary-row">
+                <td colspan="4" class="text-right"><strong>TỔNG CỘNG (theo bộ lọc)</strong></td>
+                <td class="num-cell" id="foot-total-weight">0 g</td>
+                <td class="num-cell" id="foot-total-qty">0</td>
+                <td></td>
+                <td class="num-cell money-total" id="foot-total-money">0 đ</td>
+                <td colspan="4" class="foot-hint" id="foot-row-count">0 đơn</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: TÍNH CÔNG THỨC -->
+      <section class="tab-panel" id="tab-recipes">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <button class="btn btn-primary" id="btn-add-recipe">+ Thêm công thức món mới</button>
+            <div class="segmented" id="recipe-source-mode">
+              <button class="seg-btn active" data-mode="pending">Tính theo đơn CHƯA DONE</button>
+              <button class="seg-btn" data-mode="all">Tính theo TẤT CẢ đơn</button>
+              <button class="seg-btn" data-mode="custom">Tự nhập mẻ (g)</button>
+            </div>
+            <div class="date-filter-inline" id="recipe-date-wrap">
+              <label for="recipe-filter-date">Lọc ngày lấy:</label>
+              <input type="date" id="recipe-filter-date" class="select-input" />
+              <button class="btn btn-ghost btn-sm" id="btn-clear-recipe-date">Tất cả ngày</button>
+            </div>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-ghost" id="btn-print-shopping">🖨 In bảng nguyên liệu</button>
+          </div>
+        </div>
+
+        <div class="recipe-layout">
+          <!-- Left: Individual Recipes -->
+          <div class="recipe-cards" id="recipe-cards"></div>
+
+          <!-- Right: Aggregated Shopping List -->
+          <aside class="shopping-panel">
+            <div class="panel-header">
+              <h3>🛒 Tổng hợp nguyên liệu cần chuẩn bị</h3>
+              <p class="panel-sub" id="shopping-subtitle">Gộp tự động từ tất cả các món theo chế độ đang chọn</p>
+            </div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Nguyên liệu</th>
+                  <th class="text-right">Tổng định lượng</th>
+                  <th>Gồm các món</th>
+                </tr>
+              </thead>
+              <tbody id="shopping-tbody"></tbody>
+            </table>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 3: TỔNG HỢP & TÚI -->
+      <section class="tab-panel" id="tab-summary">
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>📦 Tổng khối lượng theo sản phẩm &amp; quy cách</h3>
+              <select id="summary-scope" class="select-input">
+                <option value="all">Tất cả đơn hàng</option>
+                <option value="pending">Chỉ đơn chưa DONE</option>
+                <option value="done">Chỉ đơn đã DONE</option>
+              </select>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th class="text-right">250g</th>
+                    <th class="text-right">500g</th>
+                    <th class="text-right">1000g</th>
+                    <th class="text-right">SL (Set)</th>
+                    <th class="text-right">Tổng KL (g)</th>
+                    <th class="text-right">Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-tbody"></tbody>
+                <tfoot id="summary-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>🛍️ Tính số lượng Túi / Hũ bao bì</h3>
+              <span class="hint-text">Chỉnh định mức hoặc tồn kho trực tiếp</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Loại bao bì</th>
+                    <th>Áp dụng cho</th>
+                    <th class="text-right">Định mức / 500g</th>
+                    <th class="text-right">Cần dùng</th>
+                    <th class="text-right">Đang có</th>
+                    <th class="text-right">Thiếu / Dư</th>
+                  </tr>
+                </thead>
+                <tbody id="packaging-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h3>📅 Lịch giao hàng theo ngày</h3>
+            <span class="hint-text">Gom tổng từng món cần giao theo từng ngày</span>
+          </div>
+          <div class="schedule-grid" id="schedule-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: BẢNG GIÁ -->
+      <section class="tab-panel" id="tab-prices">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>🏷️ Bảng giá sản phẩm &amp; Set quà Tết</h3>
+              <p class="panel-sub">Thay đổi giá ở đây sẽ tự động cập nhật cột Tiền cho các đơn hàng (trừ các đơn có giá nhập tay riêng).</p>
+            </div>
+            <div class="toolbar-left">
+              <button class="btn btn-primary" id="btn-add-product-weight">+ Thêm món theo gram</button>
+              <button class="btn btn-ghost" id="btn-add-product-set">+ Thêm Set quà</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="price-table">
+              <thead>
+                <tr>
+                  <th>Tên sản phẩm</th>
+                  <th>Ghi chú / Nốt hương</th>
+                  <th>Loại</th>
+                  <th class="text-right">250g (đ)</th>
+                  <th class="text-right">500g (đ)</th>
+                  <th class="text-right">1000g (đ)</th>
+                  <th class="text-right">Đơn giá Set (đ)</th>
+                  <th class="text-center">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="price-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: CHI PHÍ -->
+      <section class="tab-panel" id="tab-expenses">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>💸 Sổ chi phí nguyên liệu &amp; vận hành</h3>
+              <p class="panel-sub">Theo dõi chi phí nhập hàng theo nhà cung cấp (Minh Châu, Hạnh Phát, Shopee...)</p>
+            </div>
+            <button class="btn btn-primary" id="btn-add-expense">+ Thêm khoản chi</button>
+          </div>
+          <div class="table-scroll">
+            <table class="sheet-table" id="expense-table">
+              <thead>
+                <tr>
+                  <th class="col-idx">#</th>
+                  <th style="width:150px">NGÀY</th>
+                  <th style="width:240px">NHÀ CUNG CẤP / HẠNG MỤC</th>
+                  <th style="width:180px">SỐ TIỀN (đ)</th>
+                  <th>GHI CHÚ</th>
+                  <th class="col-actions">XÓA</th>
+                </tr>
+              </thead>
+              <tbody id="expense-tbody"></tbody>
+              <tfoot>
+                <tr class="summary-row">
+                  <td colspan="3" class="text-right"><strong>TỔNG CHI PHÍ</strong></td>
+                  <td class="num-cell money-total" id="foot-total-expense">0 đ</td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Cloud Sync Modal (Supabase) -->
+  <div class="modal-backdrop" id="cloud-modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>☁️ Đồng bộ dữ liệu Cloud (Supabase Realtime)</h3>
+        <button type="button" class="icon-btn" id="btn-close-cloud">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="panel-sub" style="margin-bottom:12px">
+          Kết nối Supabase để xem và nhập đơn trên <strong>điện thoại (4G/Wi-Fi)</strong> và <strong>máy tính</strong> đồng bộ tức thì theo thời gian thực.
+        </p>
+        <div class="form-field">
+          <label for="cfg-supabase-url">Supabase Project URL</label>
+          <input type="url" id="cfg-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+        </div>
+        <div class="form-field">
+          <label for="cfg-supabase-key">Supabase Anon Public Key</label>
+          <input type="text" id="cfg-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+        </div>
+        <div class="form-field">
+          <label for="cfg-store-id">Mã kho dữ liệu (giữ giống nhau trên mọi máy)</label>
+          <input type="text" id="cfg-store-id" placeholder="tet-2027" />
+        </div>
+        <div class="cloud-status-box" id="cloud-modal-status">Trạng thái: Chưa kết nối (đang lưu cục bộ trên máy này)</div>
+      </div>
+      <div class="modal-footer">
+        <div class="toolbar-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-cloud-pull" title="Tải dữ liệu mới nhất từ Supabase về máy">⬇ Tải từ Cloud</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-cloud-push" title="Đẩy dữ liệu hiện tại lên Supabase">⬆ Đẩy lên Cloud</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-cloud-disconnect">Ngắt kết nối</button>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-cloud-save">Lưu &amp; Kết nối</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="default-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
